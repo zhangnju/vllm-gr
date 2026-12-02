@@ -23,6 +23,19 @@ from vllm_gr.v1.beam.attention_context import BeamAttentionContext
 
 
 @pytest.fixture
+def cuda_gr_platform(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests exercise CUDA policy, so the GR platform is CUDA on any host (ROCm included)."""
+    import vllm.platforms
+
+    from tests.helpers.native_platform import native_platform
+    from vllm_gr.v1.attention.backends import (  # noqa: F401  (import before patching)
+        beam_attn,
+    )
+
+    monkeypatch.setattr(vllm.platforms, "current_platform", native_platform("CUDA", "cuda"))
+
+
+@pytest.fixture
 def flash_backend(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
     # Policy tests must not import CUDA extensions on NPU or depend on local GPUs.
     flash = ModuleType("vllm.vllm_flash_attn.flash_attn_interface")
@@ -235,6 +248,7 @@ def test_fused_engine_accepts_explicit_fa(
     [(None, None), (False, None), (None, 2), (True, 2), (True, None), (True, 3)],
 )
 @pytest.mark.parametrize("capability,default_version", [(8, 2), (9, 3), (10, 4)])
+@pytest.mark.usefixtures("cuda_gr_platform")
 def test_fusion_preserves_platform_auto_selection(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -724,6 +738,7 @@ def test_cascade_rejects_multi_query_beams_without_writing_outputs(
 @pytest.mark.parametrize("cuda", [False, True])
 @pytest.mark.parametrize("width", [None, 128])
 @pytest.mark.parametrize("enabled", [None, False, True])
+@pytest.mark.usefixtures("cuda_gr_platform")
 def test_layer_constructor_validates_before_execution(
     monkeypatch: pytest.MonkeyPatch,
     enabled: bool | None,
@@ -733,7 +748,7 @@ def test_layer_constructor_validates_before_execution(
 ) -> None:
     import vllm.config
 
-    from vllm_gr.v1.attention.backends import beam_attn
+    from vllm_gr.v1.attention.backends import beam_attn, beam_attn_gpu
 
     config = SimpleNamespace(
         additional_config={},
@@ -750,7 +765,10 @@ def test_layer_constructor_validates_before_execution(
     monkeypatch.setattr(
         beam_attn,
         "_get_platform_execution_module",
-        lambda: SimpleNamespace(get_flash_attn_version=lambda **kwargs: 2),
+        lambda: SimpleNamespace(
+            get_flash_attn_version=lambda **kwargs: 2,
+            resolve_prefill_flash_attn_version=beam_attn_gpu.resolve_prefill_flash_attn_version,
+        ),
     )
     kwargs: dict[str, Any] = {
         "num_heads": 16,

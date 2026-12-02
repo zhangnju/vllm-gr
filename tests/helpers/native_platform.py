@@ -15,6 +15,10 @@ def native_platform(enum: str, device: str) -> Platform:
         from tests.helpers.cuda_platform import CudaGRPlatform
 
         return CudaGRPlatform.native_platform_type()
+    if enum == "ROCM" and device == "cuda":
+        from vllm.platforms.rocm import RocmPlatform
+
+        return RocmPlatform()
     if enum == "OOT" and device == "npu":
         from tests.helpers.ascend_platform import AscendGRPlatform
 

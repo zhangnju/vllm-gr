@@ -19,6 +19,19 @@ from vllm_gr.config import (
 from vllm_gr.v1.attention.backends import beam_attn, beam_attn_gpu
 
 
+@pytest.fixture(autouse=True)
+def cuda_gr_platform(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests exercise CUDA policy, so the GR platform is CUDA on any host (ROCm included)."""
+    import vllm.platforms
+
+    from tests.helpers.native_platform import native_platform
+    from vllm_gr.v1.attention.backends import (  # noqa: F401  (import before patching)
+        beam_attn,
+    )
+
+    monkeypatch.setattr(vllm.platforms, "current_platform", native_platform("CUDA", "cuda"))
+
+
 @pytest.fixture
 def flash_backend(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
     # These tests exercise policy selection without loading CUDA extensions on NPU.

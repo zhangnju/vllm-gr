@@ -127,6 +127,7 @@ def _create_beam_context(runner: Any, gr_cfg: Any, max_batch: int = 1) -> Any:
             "beam_max_width must be set before creating a BeamAttentionContext "
             "(beam KV pool is disabled when beam_max_width is None)"
         )
+    from vllm_gr.platforms import get_current_gr_platform
     from vllm_gr.v1.beam.attention_context import BeamAttentionContext
 
     model_config = runner.model_config
@@ -142,6 +143,8 @@ def _create_beam_context(runner: Any, gr_cfg: Any, max_batch: int = 1) -> Any:
         device=runner.device,
         dtype=model_config.dtype,
         enable_short_suffix_attention=(
-            runner.device.type == "cuda" and gr_cfg.enable_short_suffix_attention
+            runner.device.type == "cuda"
+            and gr_cfg.enable_short_suffix_attention
+            and get_current_gr_platform().supports_short_suffix_attention
         ),
     )

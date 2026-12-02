@@ -255,6 +255,7 @@ class BeamAttentionImpl(AttentionImpl):
             CUDA_DEVICE
             and config.beam_max_width is not None
             and config.enable_short_suffix_attention
+            and get_current_gr_platform().supports_short_suffix_attention
         )
         if short_suffix_attention:
             from vllm_gr.v1.attention.backends.beam_attn_gpu import (
@@ -282,12 +283,8 @@ class BeamAttentionImpl(AttentionImpl):
         if not CUDA_DEVICE and config.prefill_flash_attn_version not in (None, "auto"):
             raise ValueError("beam.prefill_flash_attn_version is CUDA-only")
         if CUDA_DEVICE and config.prefill_flash_attn_version is not None:
-            from vllm_gr.v1.attention.backends.beam_attn_gpu import (
-                resolve_prefill_flash_attn_version,
-            )
-
             assert self.vllm_flash_attn_version is not None
-            self.prefill_flash_attn_version = resolve_prefill_flash_attn_version(
+            self.prefill_flash_attn_version = platform_execution.resolve_prefill_flash_attn_version(
                 config.prefill_flash_attn_version,
                 self.vllm_flash_attn_version,
                 head_size=head_size,

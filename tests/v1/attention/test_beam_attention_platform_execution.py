@@ -98,7 +98,8 @@ assert "vllm_gr.v1.attention.backends.beam_attn_npu_xllm" not in sys.modules
     [
         ("CUDA", "cuda", (), "gpu"),
         ("OOT", "npu", ("vllm_ascend.platform.NPUPlatform",), "npu"),
-        ("ROCM", "cuda", (), None),
+        ("ROCM", "cuda", (), "rocm"),
+        ("TPU", "tpu", (), None),
         ("OOT", "npu", ("other.platform.Accelerator",), None),
     ],
 )
@@ -128,6 +129,10 @@ def test_platform_dispatch_selects_exactly_one_execution_module(
     if expected is None:
         with pytest.raises(UnsupportedBackendError, match="No GR integration"):
             beam_attn._get_platform_execution_module()
+    elif expected == "rocm":
+        from vllm_gr.platforms.rocm import attention as rocm_attention
+
+        assert beam_attn._get_platform_execution_module() is rocm_attention
     else:
         assert beam_attn._get_platform_execution_module() is modules[expected]
 

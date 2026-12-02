@@ -29,6 +29,18 @@ class BeamAttentionExecution(Protocol):
 
     def supports_sinks(self) -> bool: ...
 
+    def resolve_prefill_flash_attn_version(
+        self,
+        requested: int | str | None,
+        decode_version: int,
+        *,
+        head_size: int,
+        kv_cache_dtype: str,
+        requires_alibi: bool,
+        has_sinks: bool,
+        batch_invariant: bool,
+    ) -> int: ...
+
     def reshape_and_cache(
         self,
         key: Any,
@@ -99,6 +111,8 @@ class GRPlatform(Platform):
     supports_sid_stage_vocab = False
     supports_unconstrained = False
     supports_dynamic_width = False
+    #: The fused short-suffix Decode kernel needs NVIDIA Gluon; others use the generic cascade.
+    supports_short_suffix_attention = False
 
     def get_gr_worker_cls(self) -> str:
         raise NotImplementedError(f"{self.backend_id} has no GR Worker")

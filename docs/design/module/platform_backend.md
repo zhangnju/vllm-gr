@@ -35,6 +35,16 @@ outside token execution.
 concrete native `CudaPlatform`; [AscendGRPlatform](../../../vllm_gr/platforms/ascend/platform.py)
 also inherits `vllm_ascend.platform.NPUPlatform`. This reuses native hardware
 methods while keeping GR-specific methods on the independent GR object.
+[RocmGRPlatform](../../../vllm_gr/platforms/rocm/platform.py) inherits the native
+`RocmPlatform` and reuses the CUDA Worker, Runners and constraint kernels, because
+ROCm tensors use CUDA placement. Its differences live in
+[`vllm_gr/platforms/rocm/`](../../../vllm_gr/platforms/rocm/): the accepted vLLM
+versions, an [attention execution](../../../vllm_gr/platforms/rocm/attention.py)
+returned by `get_attention_execution()` (FA2 only, no sinks, the ROCm FlashAttention
+adapter), a `BeamAttentionBackend` subclass returned by `get_gr_attention_backend_cls()`
+(128-token KV blocks), and `supports_short_suffix_attention = False`. The shared GPU
+primitives take the platform's FlashAttention entry points as an `ops` argument, so
+no shared code branches on the device.
 
 | Platform method | Responsibility |
 | --- | --- |
@@ -43,6 +53,7 @@ methods while keeping GR-specific methods on the independent GR object.
 | `prepare_gr_engine()` | Install necessary process compatibility hooks, such as Ascend spawn protection. |
 | `check_and_update_gr_config(config)` | Validate and finalize GR device settings after native configuration. |
 | `get_gr_attention_backend_cls(...)` | Select the backend class for this engine's GR CUSTOM attention. |
+| `supports_short_suffix_attention` | Capability: whether the fused short-suffix Decode kernel can run (NVIDIA Gluon only). |
 | `get_attention_execution()` | Supply Beam primitives for the current engine, including Ascend cascade/xllm selection. |
 | `get_beam_limits(config)` / `validate_gr_request(config, request)` | Advertise portable admission limits and enforce the platform's authoritative request policy. |
 | `create_constraint_backend(...)` | Construct a worker-owned canonical operator when `constraint_table.backend=platform`. |
